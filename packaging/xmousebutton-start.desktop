@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=XMouseButton (start remapping)
+Comment=Start remapping mouse buttons with the saved profiles
+Exec=/usr/bin/xmousebutton
+Icon=xmousebutton
+Terminal=false
+Categories=Utility;

@@ -14,12 +14,32 @@ This project is a clean-room rewrite. It does not contain code from the original
 | Platform | Config check (`--check`) | Remapping |
 |----------|--------------------------|-----------|
 | Windows  | yes                      | yes (low-level mouse hook, JNA) |
-| Linux    | yes                      | not yet |
+| Linux    | yes                      | yes (evdev + uinput, default profile only) |
 | macOS    | yes                      | not yet |
 
-The Windows backend is the only one that can see and swallow mouse input. The Linux and macOS
-builds validate configs and exit with a message. Contributions for X11, Wayland or macOS
-backends are welcome; see [Adding a backend](#adding-a-backend).
+On Windows, remapping uses a low-level mouse hook and supports per-application profiles.
+
+On Linux it reads the mouse directly with evdev and sends the result through a virtual mouse
+and keyboard with uinput. This works on X11 and Wayland, but there is no window information,
+so only the `[default]` profile applies and per-profile pointer speed is ignored. Typed text is
+limited to ASCII.
+
+macOS has no backend yet. The config checker and setup window run there. Contributions are
+welcome; see [Adding a backend](#adding-a-backend).
+
+### Linux setup
+
+The RPM installs a udev rule that lets members of the `input` group use `/dev/uinput`. Add your
+user to that group once, then log out and back in:
+
+```
+sudo usermod -aG input $USER
+```
+
+Start the remapper with the **XMouseButton (start remapping)** menu entry or `xmousebutton` in a
+terminal. Stop it with Ctrl+C. While it runs, the physical mouse is grabbed and everything goes
+through the virtual device, so keep a way to stop it reachable (a terminal you can focus, or
+Ctrl+C from another session). The kernel releases the mouse if the program exits or crashes.
 
 ## Download
 
@@ -208,7 +228,9 @@ These are not implemented yet:
 
 - per-profile scroll-speed settings
 - layer names and "disable in next/previous layer"
-- Linux and macOS input backends (the setup window and `--check` work on every platform)
+- macOS input backend (the setup window and `--check` work there)
+- per-application profiles and pointer speed on Linux
+- hot-plugging a mouse while the remapper is running (restart it after plugging in)
 
 ## Building
 

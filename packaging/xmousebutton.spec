@@ -32,14 +32,27 @@ mkdir -p %{buildroot}/usr/bin
 ln -s /opt/xmousebutton/bin/XMouseButton %{buildroot}/usr/bin/xmousebutton
 mkdir -p %{buildroot}/usr/share/applications
 install -m 0644 %{srcdir}/packaging/xmousebutton.desktop %{buildroot}/usr/share/applications/xmousebutton.desktop
+install -m 0644 %{srcdir}/packaging/xmousebutton-start.desktop %{buildroot}/usr/share/applications/xmousebutton-start.desktop
+mkdir -p %{buildroot}/usr/lib/udev/rules.d
+install -m 0644 %{srcdir}/packaging/70-xmousebutton-uinput.rules %{buildroot}/usr/lib/udev/rules.d/70-xmousebutton-uinput.rules
+mkdir -p %{buildroot}/usr/lib/modules-load.d
+install -m 0644 %{srcdir}/packaging/xmousebutton-uinput.conf %{buildroot}/usr/lib/modules-load.d/xmousebutton-uinput.conf
 mkdir -p %{buildroot}/usr/share/icons/hicolor/512x512/apps
 install -m 0644 %{srcdir}/packaging/icons/xmousebutton.png %{buildroot}/usr/share/icons/hicolor/512x512/apps/xmousebutton.png
 mkdir -p %{buildroot}/usr/share/licenses/%{name}
 install -m 0644 %{srcdir}/LICENSE %{buildroot}/usr/share/licenses/%{name}/LICENSE
 
+%post
+modprobe uinput >/dev/null 2>&1 || :
+udevadm control --reload-rules >/dev/null 2>&1 || :
+udevadm trigger --name-match=uinput >/dev/null 2>&1 || :
+
 %files
 /opt/xmousebutton
 /usr/bin/xmousebutton
 /usr/share/applications/xmousebutton.desktop
+/usr/share/applications/xmousebutton-start.desktop
+/usr/lib/udev/rules.d/70-xmousebutton-uinput.rules
+/usr/lib/modules-load.d/xmousebutton-uinput.conf
 /usr/share/icons/hicolor/512x512/apps/xmousebutton.png
 %license /usr/share/licenses/%{name}/LICENSE
