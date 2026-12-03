@@ -1,6 +1,7 @@
 package io.github.amjadsmarzug.xmousebutton.ui;
 
 import javax.swing.BorderFactory;
+import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JFrame;
@@ -13,6 +14,7 @@ import javax.swing.SpinnerNumberModel;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.Insets;
+import java.awt.BorderLayout;
 import java.util.Arrays;
 import java.util.List;
 import java.util.stream.Collectors;
@@ -44,7 +46,17 @@ final class ProfileDialog {
         c.gridx = 1;
         c.gridy = 1;
         panel.add(enabled, c);
-        addRow(panel, c, 2, "Process (e.g. chrome.exe, *.exe):", process);
+        JButton pick = new JButton("Pick running...");
+        JPanel processRow = new JPanel(new BorderLayout(4, 0));
+        processRow.add(process, BorderLayout.CENTER);
+        processRow.add(pick, BorderLayout.EAST);
+        pick.addActionListener(e -> {
+            List<String> picked = ProcessPicker.pick(owner, ProfileDialog.splitList(process.getText()));
+            if (picked != null) {
+                process.setText(String.join(", ", picked));
+            }
+        });
+        addRow(panel, c, 2, "Process (e.g. chrome.exe, *.exe):", processRow);
         addRow(panel, c, 3, "Window caption (e.g. *YouTube*):", title);
         addRow(panel, c, 4, "Pointer speed (0 = system default, 1 to 20):", speed);
         JLabel hint = new JLabel("A profile with no process or caption never matches on its own.");
