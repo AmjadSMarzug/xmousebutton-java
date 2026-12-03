@@ -1,5 +1,6 @@
 package io.github.amjadsmarzug.xmousebutton.platform;
 
+import io.github.amjadsmarzug.xmousebutton.platform.linux.LinuxPlatform;
 import io.github.amjadsmarzug.xmousebutton.platform.windows.WindowsPlatform;
 
 import java.util.Locale;
@@ -12,8 +13,12 @@ public final class PlatformFactory {
 
     public static Platform detect() {
         String os = System.getProperty("os.name", "unknown");
-        if (os.toLowerCase(Locale.ROOT).startsWith("windows")) {
+        String lower = os.toLowerCase(Locale.ROOT);
+        if (lower.startsWith("windows")) {
             return new WindowsPlatform();
+        }
+        if (lower.startsWith("linux")) {
+            return new LinuxPlatform();
         }
         return new UnsupportedPlatform(os);
     }

@@ -98,7 +98,13 @@ public final class Main {
         }
 
         Engine engine = new Engine(platform, config);
-        platform.startMouseHook(engine::handle);
+        try {
+            platform.startMouseHook(engine::handle);
+        } catch (IOException e) {
+            System.err.println("Could not start remapping on " + platform.name() + ": " + e.getMessage());
+            System.exit(4);
+            return;
+        }
         engine.startProfileWatch();
 
         CountDownLatch done = new CountDownLatch(1);
