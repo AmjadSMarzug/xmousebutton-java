@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=XMouseButton
+Comment=Remap mouse buttons and the scroll wheel per application
+Exec=/usr/bin/xmousebutton --editor
+Icon=xmousebutton
+Terminal=false
+Categories=Utility;Settings;
+Keywords=mouse;buttons;remap;wheel;
