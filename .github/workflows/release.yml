@@ -1,30 +1,94 @@
 name: Release
 
+# Pushing a tag such as v1.2.3 builds every platform and publishes a GitHub release.
+# Run it by hand from the Actions tab to pick the version and platforms, or to build
+# artifacts without publishing. See .github/scripts/plan-release.sh for the rules.
+
 on:
   push:
     tags: ["v*"]
   workflow_dispatch:
+    inputs:
+      version:
+        description: "Version such as 1.2.0 or 1.2.0-beta1. Blank uses the version in build.gradle.kts."
+        required: false
+        default: ""
+      platforms:
+        description: "all, or a comma list of linux, windows, macos"
+        required: false
+        default: "all"
+      build_rpm:
+        description: "Build the Linux RPM"
+        type: boolean
+        default: true
+      prerelease:
+        description: "auto marks versions with a - suffix as prerelease"
+        type: choice
+        options: [auto, "true", "false"]
+        default: auto
+      draft:
+        description: "Create the release as a draft"
+        type: boolean
+        default: false
+      publish:
+        description: "Create a GitHub release tagged v<version>. Off builds artifacts only."
+        type: boolean
+        default: false
 
 permissions:
   contents: read
 
 jobs:
+  plan:
+    name: Plan release
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.plan.outputs.version }}
+      core: ${{ steps.plan.outputs.core }}
+      prerelease: ${{ steps.plan.outputs.prerelease }}
+      draft: ${{ steps.plan.outputs.draft }}
+      publish: ${{ steps.plan.outputs.publish }}
+      build_rpm: ${{ steps.plan.outputs.build_rpm }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - name: Check out
+        uses: actions/checkout@v5
+
+      - name: Read default version
+        id: default
+        run: |
+          echo "version=$(grep -oP 'getOrElse\("\K[^"]+' build.gradle.kts)" >> "$GITHUB_OUTPUT"
+
+      - name: Decide what to build
+        id: plan
+        env:
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          DEFAULT_VERSION: ${{ steps.default.outputs.version }}
+          IN_VERSION: ${{ inputs.version }}
+          IN_PLATFORMS: ${{ inputs.platforms }}
+          IN_RPM: ${{ inputs.build_rpm }}
+          IN_PRERELEASE: ${{ inputs.prerelease }}
+          IN_DRAFT: ${{ inputs.draft }}
+          IN_PUBLISH: ${{ inputs.publish }}
+        run: .github/scripts/plan-release.sh
+
+      - name: Show the plan
+        run: |
+          echo "Version:    ${{ steps.plan.outputs.version }}"
+          echo "Prerelease: ${{ steps.plan.outputs.prerelease }}"
+          echo "Draft:      ${{ steps.plan.outputs.draft }}"
+          echo "Publish:    ${{ steps.plan.outputs.publish }}"
+          echo "RPM:        ${{ steps.plan.outputs.build_rpm }}"
+          echo "Matrix:     ${{ steps.plan.outputs.matrix }}"
+
   package:
     name: Package (${{ matrix.label }})
+    needs: plan
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - os: ubuntu-latest
-            label: linux
-            icon: packaging/icons/xmousebutton.png
-          - os: windows-latest
-            label: windows
-            icon: packaging/icons/xmousebutton.ico
-          - os: macos-latest
-            label: macos
-            icon: packaging/icons/xmousebutton.icns
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
 
     defaults:
       run:
@@ -44,32 +108,22 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
 
       - name: Build, test and package fat jar
-        run: ./gradlew build fatJar --no-daemon --stacktrace
+        run: ./gradlew build fatJar --no-daemon --stacktrace -PappVersion=${{ needs.plan.outputs.version }}
 
       - name: Install rpm tools (Linux)
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && needs.plan.outputs.build_rpm == 'true'
         run: sudo apt-get update && sudo apt-get install -y rpm
-
-      - name: Read version
-        id: version
-        run: |
-          VERSION=$(sed -n 's/^version = "\(.*\)"/\1/p' build.gradle.kts)
-          # jpackage on macOS refuses a zero major version, so map 0.x.y to 1.x.y there.
-          if [ "$RUNNER_OS" = "macOS" ]; then
-            VERSION=$(echo "$VERSION" | awk -F. 'BEGIN{OFS="."} { if ($1 == 0) $1 = 1; print }')
-          fi
-          echo "version=$VERSION" >> "$GITHUB_OUTPUT"
 
       - name: Create app image with jpackage
         run: |
           STAGING=build/jpackage-input
           rm -rf "$STAGING" dist
           mkdir -p "$STAGING"
-          cp build/libs/*-all.jar "$STAGING/xmousebutton.jar"
+          cp build/libs/xmousebutton-${{ needs.plan.outputs.version }}-all.jar "$STAGING/xmousebutton.jar"
           jpackage \
             --type app-image \
             --name XMouseButton \
-            --app-version "${{ steps.version.outputs.version }}" \
+            --app-version "${{ matrix.pkg }}" \
             --icon "${{ matrix.icon }}" \
             --input "$STAGING" \
             --main-jar xmousebutton.jar \
@@ -80,22 +134,22 @@ jobs:
         if: runner.os != 'Windows'
         run: |
           # jpackage writes XMouseButton on Linux and XMouseButton.app on macOS.
-          tar -C dist -czf "XMouseButton-${{ matrix.label }}-${{ steps.version.outputs.version }}.tar.gz" $(ls dist)
+          tar -C dist -czf "XMouseButton-${{ matrix.label }}-${{ needs.plan.outputs.version }}.tar.gz" $(ls dist)
 
       - name: Archive app image (Windows)
         if: runner.os == 'Windows'
         shell: pwsh
         run: |
-          Compress-Archive -Path dist/XMouseButton -DestinationPath "XMouseButton-windows-${{ steps.version.outputs.version }}.zip"
+          Compress-Archive -Path dist/XMouseButton -DestinationPath "XMouseButton-windows-${{ needs.plan.outputs.version }}.zip"
 
       - name: Build RPM (Linux)
-        if: runner.os == 'Linux'
+        if: runner.os == 'Linux' && needs.plan.outputs.build_rpm == 'true'
         run: |
           rm -rf dist-rpm
           jpackage \
             --type rpm \
             --name xmousebutton \
-            --app-version "${{ steps.version.outputs.version }}" \
+            --app-version "${{ matrix.pkg }}" \
             --icon "${{ matrix.icon }}" \
             --description "Remap mouse buttons and the scroll wheel per application" \
             --vendor "Amjad Salem Marzug" \
@@ -107,11 +161,11 @@ jobs:
             --main-jar xmousebutton.jar \
             --main-class io.github.amjadsmarzug.xmousebutton.Main \
             --dest dist-rpm
-          cp dist-rpm/*.rpm "xmousebutton-${{ steps.version.outputs.version }}-linux.x86_64.rpm"
+          cp dist-rpm/*.rpm "xmousebutton-${{ needs.plan.outputs.version }}-linux.x86_64.rpm"
 
-      - name: Keep the fat jar for Linux runners only
+      - name: Keep the fat jar (Linux runner only)
         if: runner.os == 'Linux'
-        run: cp build/libs/*-all.jar "xmousebutton-${{ steps.version.outputs.version }}-all.jar"
+        run: cp build/libs/xmousebutton-${{ needs.plan.outputs.version }}-all.jar "xmousebutton-${{ needs.plan.outputs.version }}-all.jar"
 
       - name: Upload packages
         uses: actions/upload-artifact@v4
@@ -126,8 +180,8 @@ jobs:
 
   release:
     name: Publish GitHub release
-    needs: package
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [plan, package]
+    if: needs.plan.outputs.publish == 'true'
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -146,6 +200,10 @@ jobs:
       - name: Create release
         uses: softprops/action-gh-release@v2
         with:
+          tag_name: v${{ needs.plan.outputs.version }}
+          name: XMouseButton ${{ needs.plan.outputs.version }}
           generate_release_notes: true
+          draft: ${{ needs.plan.outputs.draft }}
+          prerelease: ${{ needs.plan.outputs.prerelease }}
           files: |
             packages/*

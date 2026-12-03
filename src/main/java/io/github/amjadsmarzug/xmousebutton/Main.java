@@ -20,7 +20,11 @@ import java.util.concurrent.CountDownLatch;
 /** Command-line entry point. */
 public final class Main {
 
-    static final String VERSION = "0.1.0";
+    /** Version from the jar manifest, or "dev" when running from compiled classes. */
+    public static String version() {
+        String v = Main.class.getPackage() == null ? null : Main.class.getPackage().getImplementationVersion();
+        return v == null ? "dev" : v;
+    }
 
     private Main() {
     }
@@ -42,7 +46,7 @@ public final class Main {
                 case "--check" -> checkOnly = true;
                 case "--editor" -> editorOnly = true;
                 case "--version" -> {
-                    System.out.println("xmousebutton " + VERSION);
+                    System.out.println("xmousebutton " + version());
                     return;
                 }
                 case "--help", "-h" -> {
@@ -107,7 +111,7 @@ public final class Main {
         if (!trayShown) {
             System.out.println("Running without a tray icon. Press Ctrl+C to stop.");
         }
-        System.out.println("xmousebutton " + VERSION + " running with " + config.profiles().size()
+        System.out.println("xmousebutton " + version() + " running with " + config.profiles().size()
                 + " profile(s) from " + configPath);
 
         Runtime.getRuntime().addShutdownHook(new Thread(() -> {

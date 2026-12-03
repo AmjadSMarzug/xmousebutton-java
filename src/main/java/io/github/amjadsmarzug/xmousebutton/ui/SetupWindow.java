@@ -66,7 +66,6 @@ public final class SetupWindow {
             "Left Button", "Right Button", "Middle Button", "Mouse Button 4", "Mouse Button 5",
             "Wheel Up", "Wheel Down", "Tilt Wheel Left", "Tilt Wheel Right"};
     private static final String EDIT_LABEL = "Edit...";
-    private static final String VERSION = "0.1.0";
 
     /** What a dropdown entry means. Each kind has a default action, and the gear edits its text. */
     enum Kind {
@@ -430,7 +429,7 @@ public final class SetupWindow {
 
     private void showAbout() {
         JOptionPane.showMessageDialog(frame,
-                "XMouseButton " + VERSION + "\n\n"
+                "XMouseButton " + io.github.amjadsmarzug.xmousebutton.Main.version() + "\n\n"
                         + "A clean-room Java remapper for mouse buttons and the scroll wheel,\n"
                         + "with per-application profiles.\n\n"
                         + "Released under the MIT license.",

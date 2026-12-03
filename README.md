@@ -255,12 +255,30 @@ Implement `io.github.amjadsmarzug.xmousebutton.platform.Platform` and add it to
 `launch` do the work. Anything the backend injects must be filtered out before it reaches the
 handler, otherwise remapped clicks would be remapped again.
 
-## Continuous integration
+## Continuous integration and releases
 
 - `.github/workflows/ci.yml` builds and tests on Ubuntu, Windows and macOS for every push to
   `main` and every pull request.
-- `.github/workflows/release.yml` runs when a `v*` tag is pushed. It builds an app image for
-  each OS, attaches the archives and the fat jar to a GitHub release, and writes checksums.
+- `.github/workflows/release.yml` publishes a release. Pushing a tag such as `v1.2.3` does
+  this automatically:
+  - the version comes from the tag and is written into the jar, so `--version` matches the release
+  - every platform is built, plus the RPM on Linux
+  - the release is marked prerelease when the version has a suffix (`v1.2.3-beta1`)
+  - SHA256 checksums are attached
+
+Run the workflow by hand from the **Actions** tab to change what it does. The inputs are:
+
+| Input | Default | Effect |
+|-------|---------|--------|
+| `version` | version in `build.gradle.kts` | build this version, such as `1.2.0` or `1.2.0-beta1` |
+| `platforms` | `all` | `all`, or a list such as `linux,windows` |
+| `build_rpm` | `true` | build the Linux RPM |
+| `prerelease` | `auto` | `auto` marks `-suffix` versions as prerelease; `true` or `false` forces it |
+| `draft` | `false` | create the release as a draft |
+| `publish` | `false` | create a release tagged `v<version>`; when off, only artifacts are kept |
+
+The rules are in `.github/scripts/plan-release.sh`, which can be run locally to see what a
+release would contain.
 
 ## Contributing
 

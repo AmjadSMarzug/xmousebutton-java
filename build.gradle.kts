@@ -4,7 +4,8 @@ plugins {
 }
 
 group = "io.github.amjadsmarzug"
-version = "0.1.0"
+// Override with -PappVersion=1.2.3 (the release workflow does this from the tag).
+version = providers.gradleProperty("appVersion").getOrElse("0.1.0")
 
 java {
     toolchain {
@@ -44,6 +45,7 @@ val fatJar by tasks.registering(Jar::class) {
     archiveClassifier.set("all")
     manifest {
         attributes["Main-Class"] = application.mainClass.get()
+        attributes["Implementation-Version"] = project.version.toString()
     }
     duplicatesStrategy = DuplicatesStrategy.EXCLUDE
     from(sourceSets.main.get().output)
